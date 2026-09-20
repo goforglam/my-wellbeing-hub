@@ -50,7 +50,7 @@ function WorkPage() {
   );
 }
 
-function ProductManagementForm({ date, existing, onSave }: { date: string; existing?: WorkLog; onSave: (d: string, patch: Partial<WorkLog>, c?: WorkCategory) => void }) {
+function ProductManagementForm({ date, existing, onSave }: { date: string; existing: WorkLog | undefined; onSave: (d: string, patch: Partial<WorkLog>, c?: WorkCategory) => void }) {
   const [form, setForm] = useState({
     working_hours: existing?.working_hours ?? 7.5, meeting_hours: existing?.meeting_hours ?? 2,
     deep_work_hours: existing?.deep_work_hours ?? 2, admin_hours: existing?.admin_hours ?? 1,
@@ -80,7 +80,7 @@ function ProductManagementForm({ date, existing, onSave }: { date: string; exist
   );
 }
 
-function SimpleCommitmentForm({ date, category, existing, onSave }: { date: string; category: WorkCategory; existing?: WorkLog; onSave: (d: string, patch: Partial<WorkLog>, c?: WorkCategory) => void }) {
+function SimpleCommitmentForm({ date, category, existing, onSave }: { date: string; category: WorkCategory; existing: WorkLog | undefined; onSave: (d: string, patch: Partial<WorkLog>, c?: WorkCategory) => void }) {
   const [hours, setHours] = useState(existing?.working_hours ?? (category === "bodyart" ? 1 : 2));
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const save = () => { onSave(date, { working_hours: hours, notes }, category); toast.success(`${WORK_CATEGORY_LABELS[category]} logged`); };
