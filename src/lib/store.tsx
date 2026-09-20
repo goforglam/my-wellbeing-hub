@@ -182,8 +182,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.from("daily_checkins").upsert(row, { onConflict: "user_id,checkin_date" });
       if (error) console.error("Saving check-in failed", error);
       await supabase.from("work_logs").upsert({
-        user_id: userId, log_date: date, working_hours: next.working_hours, meeting_hours: next.meeting_hours, deep_work_hours: next.deep_work_hours,
-      }, { onConflict: "user_id,log_date" });
+        user_id: userId, log_date: date, category: "product-management", working_hours: next.working_hours, meeting_hours: next.meeting_hours, deep_work_hours: next.deep_work_hours,
+      }, { onConflict: "user_id,log_date,category" });
       await supabase.from("emotions").delete().eq("user_id", userId).eq("emotion_date", date);
       if (emotions.length) {
         await supabase.from("emotions").insert(emotions.map((emotion) => ({ user_id: userId, emotion_date: date, emotion, intensity: 5 })));
