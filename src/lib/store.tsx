@@ -186,17 +186,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [data.checkins, session?.user?.id]);
 
-  const saveWorkLog = useCallback<StoreValue["saveWorkLog"]>((date, patch) => {
+  const saveWorkLog = useCallback<StoreValue["saveWorkLog"]>((date, patch, category = "product-management") => {
     const userId = session?.user?.id ?? DEMO_USER_ID;
-    const existing = data.workLogs.find((w) => w.date === date);
-    const base: WorkLog = existing ?? { id: uid(), user_id: userId, date, working_hours: 0, meeting_hours: 0, deep_work_hours: 0, admin_hours: 0, urgent_unplanned_hours: 0, tasks_completed: 0, tasks_carried_over: 0, notes: "", created_at: now(), updated_at: now() };
-    const next = { ...base, ...patch, date, user_id: userId, updated_at: now() };
-    setData((prev) => ({ ...prev, isDemo: false, workLogs: existing ? prev.workLogs.map((w) => w.date === date ? next : w) : [...prev.workLogs, next] }));
+    const existing = data.workLogs.find((w) => w.date === date && (w.category ?? "product-management") === category);
+    const base: WorkLog = existing ?? { id: uid(), user_id: userId, date, category, working_hours: 0, meeting_hours: 0, deep_work_hours: 0, admin_hours: 0, urgent_unplanned_hours: 0, tasks_completed: 0, tasks_carried_over: 0, notes: "", created_at: now(), updated_at: now() };
+    const next = { ...base, ...patch, date, category, user_id: userId, updated_at: now() };
+    setData((prev) => ({ ...prev, isDemo: false, workLogs: existing ? prev.workLogs.map((w) => (w.date === date && (w.category ?? "product-management") === category) ? next : w) : [...prev.workLogs, next] }));
     if (supabase && session?.user) void supabase.from("work_logs").upsert({
-      user_id: userId, log_date: date, working_hours: next.working_hours, meeting_hours: next.meeting_hours,
+      user_id: userId, log_date: date, category, working_hours: next.working_hours, meeting_hours: next.meeting_hours,
       deep_work_hours: next.deep_work_hours, admin_hours: next.admin_hours, urgent_hours: next.urgent_unplanned_hours,
-      tasks_completed: next.tasks_completed, tasks_carried_over: next.tasks_carried_over,
-    }, { onConflict: "user_id,log_date" });
+      tasks_completed: next.tasks_completed, tasks_carried_over: next.tasks_carried_over, notes: next.notes,
+    }, { onConflict: "user_id,log_date,category" });
   }, [data.workLogs, session?.user?.id]);
 
   const saveWellbeingLog = useCallback<StoreValue["saveWellbeingLog"]>((date, patch) => {
