@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/store";
-import { todayISO, addDays, formatDay } from "@/lib/demo-data";
+import { todayISO, formatDay } from "@/lib/demo-data";
 import { WORK_CATEGORIES, WORK_CATEGORY_LABELS } from "@/lib/types";
 import type { WorkCategory, WorkLog } from "@/lib/types";
 
