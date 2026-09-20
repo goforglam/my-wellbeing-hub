@@ -1,4 +1,5 @@
 import { addDays, todayISO } from "./demo-data";
+import { WORK_CATEGORIES, WORK_CATEGORY_LABELS } from "./types";
 import type { AppData, DailyCheckin, ISODate } from "./types";
 
 export function lastNDays<T extends { date: ISODate }>(rows: T[], n: number): T[] {
@@ -186,6 +187,16 @@ export function weekSummary(data: AppData, weekStart: ISODate) {
     workload: avg("perceived_workload"),
     sleep: avg("sleep_hours"),
     totalHours: round(work.reduce((a, w) => a + w.meeting_hours + w.deep_work_hours + w.admin_hours + w.urgent_unplanned_hours, 0)),
+    /** Hours per work category, so commitments stay distinguishable. */
+    categoryHours: WORK_CATEGORIES.map((category) => ({
+      category,
+      label: WORK_CATEGORY_LABELS[category],
+      hours: round(
+        work
+          .filter((w) => (w.category ?? "product-management") === category)
+          .reduce((a, w) => a + (category === "product-management" ? w.meeting_hours + w.deep_work_hours + w.admin_hours + w.urgent_unplanned_hours : w.working_hours), 0),
+      ) ?? 0,
+    })),
     tasksCompleted: work.reduce((a, w) => a + w.tasks_completed, 0),
     tasksCarried: work.reduce((a, w) => a + w.tasks_carried_over, 0),
     recovery: round(average(wellbeing.map((w) => w.recovery))),

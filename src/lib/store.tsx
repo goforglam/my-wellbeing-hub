@@ -125,10 +125,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!profileRow) await supabase.from("profiles").upsert({ id: userId, display_name: displayName, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       if (!prefRow) await supabase.from("user_preferences").upsert({ user_id: userId, week_starts_on: 1, theme: "light" });
 
-      const workByDate = new Map((workRes.data ?? []).map((r: any) => [r.log_date, r]));
+      const workByDate = new Map<string, { working: number; meeting: number; deep: number }>();
+      for (const r of workRes.data ?? []) {
+        const agg = workByDate.get(r.log_date) ?? { working: 0, meeting: 0, deep: 0 };
+        agg.working += n(r.working_hours); agg.meeting += n(r.meeting_hours); agg.deep += n(r.deep_work_hours);
+        workByDate.set(r.log_date, agg);
+      }
       const checkins = (checkinsRes.data ?? []).map(mapCheckin).map((c) => {
         const w = workByDate.get(c.date);
-        return w ? { ...c, working_hours: n((w as any).working_hours), meeting_hours: n((w as any).meeting_hours), deep_work_hours: n((w as any).deep_work_hours) } : c;
+        return w ? { ...c, working_hours: w.working, meeting_hours: w.meeting, deep_work_hours: w.deep } : c;
       });
 
       const mappedEmotions: EmotionEntry[] = (emotionsRes.data ?? []).map((r: any) => ({
