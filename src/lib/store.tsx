@@ -11,6 +11,7 @@ import type {
   UserPreferences,
   WeeklyReflection,
   WellbeingLog,
+  WorkCategory,
   WorkLog,
 } from "./types";
 
@@ -18,7 +19,7 @@ interface StoreValue {
   data: AppData;
   hydrated: boolean;
   saveCheckin: (date: ISODate, patch: Partial<DailyCheckin>, emotions: EmotionKey[]) => void;
-  saveWorkLog: (date: ISODate, patch: Partial<WorkLog>) => void;
+  saveWorkLog: (date: ISODate, patch: Partial<WorkLog>, category?: WorkCategory) => void;
   saveWellbeingLog: (date: ISODate, patch: Partial<WellbeingLog>) => void;
   saveReflection: (weekStart: ISODate, patch: Partial<WeeklyReflection>) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
@@ -58,7 +59,7 @@ function mapCheckin(r: any): DailyCheckin {
 
 function mapWork(r: any): WorkLog {
   return {
-    id: r.id, user_id: r.user_id, date: r.log_date, working_hours: n(r.working_hours), meeting_hours: n(r.meeting_hours),
+    id: r.id, user_id: r.user_id, date: r.log_date, category: r.category ?? "product-management", working_hours: n(r.working_hours), meeting_hours: n(r.meeting_hours),
     deep_work_hours: n(r.deep_work_hours), admin_hours: n(r.admin_hours), urgent_unplanned_hours: n(r.urgent_hours),
     tasks_completed: n(r.tasks_completed), tasks_carried_over: n(r.tasks_carried_over), notes: "",
     created_at: r.created_at, updated_at: r.updated_at,
@@ -124,10 +125,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!profileRow) await supabase.from("profiles").upsert({ id: userId, display_name: displayName, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       if (!prefRow) await supabase.from("user_preferences").upsert({ user_id: userId, week_starts_on: 1, theme: "light" });
 
-      const workByDate = new Map((workRes.data ?? []).map((r: any) => [r.log_date, r]));
+      const workByDate = new Map<string, { working: number; meeting: number; deep: number }>();
+      for (const r of workRes.data ?? []) {
+        const agg = workByDate.get(r.log_date) ?? { working: 0, meeting: 0, deep: 0 };
+        agg.working += n(r.working_hours); agg.meeting += n(r.meeting_hours); agg.deep += n(r.deep_work_hours);
+        workByDate.set(r.log_date, agg);
+      }
       const checkins = (checkinsRes.data ?? []).map(mapCheckin).map((c) => {
         const w = workByDate.get(c.date);
-        return w ? { ...c, working_hours: n((w as any).working_hours), meeting_hours: n((w as any).meeting_hours), deep_work_hours: n((w as any).deep_work_hours) } : c;
+        return w ? { ...c, working_hours: w.working, meeting_hours: w.meeting, deep_work_hours: w.deep } : c;
       });
 
       const mappedEmotions: EmotionEntry[] = (emotionsRes.data ?? []).map((r: any) => ({
@@ -176,8 +182,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.from("daily_checkins").upsert(row, { onConflict: "user_id,checkin_date" });
       if (error) console.error("Saving check-in failed", error);
       await supabase.from("work_logs").upsert({
-        user_id: userId, log_date: date, working_hours: next.working_hours, meeting_hours: next.meeting_hours, deep_work_hours: next.deep_work_hours,
-      }, { onConflict: "user_id,log_date" });
+        user_id: userId, log_date: date, category: "product-management", working_hours: next.working_hours, meeting_hours: next.meeting_hours, deep_work_hours: next.deep_work_hours,
+      }, { onConflict: "user_id,log_date,category" });
       await supabase.from("emotions").delete().eq("user_id", userId).eq("emotion_date", date);
       if (emotions.length) {
         await supabase.from("emotions").insert(emotions.map((emotion) => ({ user_id: userId, emotion_date: date, emotion, intensity: 5 })));
@@ -185,17 +191,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [data.checkins, session?.user?.id]);
 
-  const saveWorkLog = useCallback<StoreValue["saveWorkLog"]>((date, patch) => {
+  const saveWorkLog = useCallback<StoreValue["saveWorkLog"]>((date, patch, category = "product-management") => {
     const userId = session?.user?.id ?? DEMO_USER_ID;
-    const existing = data.workLogs.find((w) => w.date === date);
-    const base: WorkLog = existing ?? { id: uid(), user_id: userId, date, working_hours: 0, meeting_hours: 0, deep_work_hours: 0, admin_hours: 0, urgent_unplanned_hours: 0, tasks_completed: 0, tasks_carried_over: 0, notes: "", created_at: now(), updated_at: now() };
-    const next = { ...base, ...patch, date, user_id: userId, updated_at: now() };
-    setData((prev) => ({ ...prev, isDemo: false, workLogs: existing ? prev.workLogs.map((w) => w.date === date ? next : w) : [...prev.workLogs, next] }));
+    const existing = data.workLogs.find((w) => w.date === date && (w.category ?? "product-management") === category);
+    const base: WorkLog = existing ?? { id: uid(), user_id: userId, date, category, working_hours: 0, meeting_hours: 0, deep_work_hours: 0, admin_hours: 0, urgent_unplanned_hours: 0, tasks_completed: 0, tasks_carried_over: 0, notes: "", created_at: now(), updated_at: now() };
+    const next = { ...base, ...patch, date, category, user_id: userId, updated_at: now() };
+    setData((prev) => ({ ...prev, isDemo: false, workLogs: existing ? prev.workLogs.map((w) => (w.date === date && (w.category ?? "product-management") === category) ? next : w) : [...prev.workLogs, next] }));
     if (supabase && session?.user) void supabase.from("work_logs").upsert({
-      user_id: userId, log_date: date, working_hours: next.working_hours, meeting_hours: next.meeting_hours,
+      user_id: userId, log_date: date, category, working_hours: next.working_hours, meeting_hours: next.meeting_hours,
       deep_work_hours: next.deep_work_hours, admin_hours: next.admin_hours, urgent_hours: next.urgent_unplanned_hours,
-      tasks_completed: next.tasks_completed, tasks_carried_over: next.tasks_carried_over,
-    }, { onConflict: "user_id,log_date" });
+      tasks_completed: next.tasks_completed, tasks_carried_over: next.tasks_carried_over, notes: next.notes,
+    }, { onConflict: "user_id,log_date,category" });
   }, [data.workLogs, session?.user?.id]);
 
   const saveWellbeingLog = useCallback<StoreValue["saveWellbeingLog"]>((date, patch) => {

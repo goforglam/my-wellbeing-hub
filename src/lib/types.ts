@@ -95,10 +95,29 @@ export interface EmotionEntry {
   created_at: string;
 }
 
+/** Work / commitment categories. Existing rows without a category are Product Management. */
+export const WORK_CATEGORIES = [
+  "product-management",
+  "teaching",
+  "volunteering",
+  "bodyart",
+] as const;
+
+export type WorkCategory = (typeof WORK_CATEGORIES)[number];
+
+export const WORK_CATEGORY_LABELS: Record<WorkCategory, string> = {
+  "product-management": "Product Management",
+  teaching: "Teaching & Classes",
+  volunteering: "Volunteering",
+  bodyart: "BodyART",
+};
+
 export interface WorkLog {
   id: UUID;
   user_id: UUID;
   date: ISODate;
+  /** Absent on older records — treat as "product-management". */
+  category?: WorkCategory;
   working_hours: number;
   meeting_hours: number;
   deep_work_hours: number;
