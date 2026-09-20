@@ -11,6 +11,7 @@ import type {
   UserPreferences,
   WeeklyReflection,
   WellbeingLog,
+  WorkCategory,
   WorkLog,
 } from "./types";
 
@@ -18,7 +19,7 @@ interface StoreValue {
   data: AppData;
   hydrated: boolean;
   saveCheckin: (date: ISODate, patch: Partial<DailyCheckin>, emotions: EmotionKey[]) => void;
-  saveWorkLog: (date: ISODate, patch: Partial<WorkLog>) => void;
+  saveWorkLog: (date: ISODate, patch: Partial<WorkLog>, category?: WorkCategory) => void;
   saveWellbeingLog: (date: ISODate, patch: Partial<WellbeingLog>) => void;
   saveReflection: (weekStart: ISODate, patch: Partial<WeeklyReflection>) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
@@ -58,7 +59,7 @@ function mapCheckin(r: any): DailyCheckin {
 
 function mapWork(r: any): WorkLog {
   return {
-    id: r.id, user_id: r.user_id, date: r.log_date, working_hours: n(r.working_hours), meeting_hours: n(r.meeting_hours),
+    id: r.id, user_id: r.user_id, date: r.log_date, category: r.category ?? "product-management", working_hours: n(r.working_hours), meeting_hours: n(r.meeting_hours),
     deep_work_hours: n(r.deep_work_hours), admin_hours: n(r.admin_hours), urgent_unplanned_hours: n(r.urgent_hours),
     tasks_completed: n(r.tasks_completed), tasks_carried_over: n(r.tasks_carried_over), notes: "",
     created_at: r.created_at, updated_at: r.updated_at,
